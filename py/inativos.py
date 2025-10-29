@@ -19,7 +19,7 @@ df_tratados = df_original['Base'].copy()
 df_black = df_original['Black'].copy()
 
 # Fazer uma cópia da aba Judicial para remover os contratos
-df_judicial = df_original['Judicial'].copy()
+# df_judicial = df_original['Judicial'].copy()
 
 def limpar_ddd(ddd):
     if pd.isna(ddd):
@@ -89,7 +89,7 @@ df_tratados = df_tratados[~df_tratados['Cód. Carteira'].isin(['BF-SEDE']) &
                           ~df_tratados['Cód. Carteira'].isin(['BF-RES01'])]
 
 # Aplicar a remoção de contratos que estão na Judicial
-df_tratados = df_tratados[~df_tratados['Contrato'].isin(df_judicial['CONTRATO'])]
+# df_tratados = df_tratados[~df_tratados['Contrato'].isin(df_judicial['CONTRATO'])]
 
 # Chama a função selecionar_telefone() no Data Frame
 df_tratados['FONES'] = df_tratados.apply(

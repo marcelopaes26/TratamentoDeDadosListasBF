@@ -9,7 +9,7 @@ origem = os.getenv('ORIGEM')
 destino = os.getenv('DESTINO')
 
 # Força leitura de colunas como texto para evitar notação científica
-colunas_texto = ['CPF_CNPJ', 'DDD', 'Fone 1', 'Fone 2', 'Fone 3', 'Fone 4', 'Fone 5', 'TELEFONE', 'Contrato', 'CONTRATO']
+colunas_texto = ['CPF/CNPJ', 'DDD', 'Fone 1', 'Fone 2', 'Fone 3', 'Fone 4', 'Fone 5', 'TELEFONE', 'Contrato', 'CONTRATO']
 df_original = pd.read_excel(origem, sheet_name=None, dtype={col: str for col in colunas_texto})
 
 # Fazer uma cópia da aba Base para tratar
@@ -92,7 +92,8 @@ def limpar_contrato(contrato):
 
 # Retirar os contratos de Convênio e óbito (Carteira Sede)
 df_tratados = df_tratados[~df_tratados['Produto'].isin(['BF CONVÊNIO']) &
-                          ~df_tratados['Cód. Carteira'].isin(['BF-SEDE'])]
+                          ~df_tratados['Produto'].isin(['BF CHEQUE']) &
+                          ~df_tratados['Regional'].isin(['MTZ'])]
 
 # Chama a função limpar_contrato() no Data Frame
 df_tratados['CONTRATO'] = df_tratados['Contrato'].apply(limpar_contrato)
@@ -114,7 +115,10 @@ df_tratados = df_tratados.rename(columns={
     'Regional': 'REGIONAL',
     'Unidade': 'UNIDADE',
     'Cód. Carteira': 'CÓD. CARTEIRA',
-    'Vlr Risco': 'VLR'
+    'CPF/CNPJ': 'CPF - CNPJ',
+    'Produto': 'PRODUTO',
+    'Tipo Cadastro': 'TIPO CADASTRO',
+    'Vlr Risco': 'VLR RISCO'
 }).copy()
 
 # Aplicar a remoção de telefones que estão na Black
@@ -130,12 +134,15 @@ df_tratados = df_tratados.groupby('FONES', as_index=False).agg({
     'UNIDADE': 'first',
     'CÓD. CARTEIRA': 'first',
     'CONTRATO': 'first',
-    'VLR': 'sum',
-    'NOME': 'first',
+    'CPF - CNPJ': 'first',
+    'PRODUTO': 'first',
+    'TIPO CADASTRO': 'first',
+    'VLR RISCO': 'first',
+    'NOME': 'first'
 })
 
 # Colunas ordenadas
-df_tratados = df_tratados[['REGIONAL', 'UNIDADE', 'CÓD. CARTEIRA', 'CONTRATO', 'VLR', 'NOME', 'FONES']]
+df_tratados = df_tratados[['REGIONAL', 'UNIDADE', 'CÓD. CARTEIRA', 'PRODUTO', 'CONTRATO', 'TIPO CADASTRO', 'CPF - CNPJ', 'NOME', 'VLR RISCO', 'FONES']]
 
 # Adicionar a nova aba Envio MKT na planilha original
 df_original['Envio MKT'] = df_tratados

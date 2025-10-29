@@ -9,7 +9,7 @@ origem = os.getenv('ORIGEM')
 destino = os.getenv('DESTINO')
 
 # Força leitura de colunas como texto para evitar notação científica
-colunas_texto = ['CPF_CNPJ', 'DDD', 'Fone 1', 'Fone 2', 'Fone 3', 'Fone 4', 'Fone 5', 'TELEFONE', 'Contrato', 'CONTRATO']
+colunas_texto = ['CPF/CNPJ', 'DDD', 'Fone 1', 'Fone 2', 'Fone 3', 'Fone 4', 'Fone 5', 'TELEFONE', 'Contrato', 'CONTRATO']
 df_original = pd.read_excel(origem, sheet_name=None, dtype={col: str for col in colunas_texto})
 
 # Fazer uma cópia da aba Base para tratar
@@ -92,9 +92,8 @@ def limpar_contrato(contrato):
 
 # Retirar os contratos de Convênio, Óbito (Carteira Sede) e Avalistas
 df_tratados = df_tratados[~df_tratados['Produto'].isin(['BF CONVÊNIO']) &
-                          ~df_tratados['Cód. Carteira'].isin(['BF-SEDE']) &
-                          ~df_tratados['Tipo Cadastro'].isin(['Avalista']) &
-                          ~df_tratados['Tipo Cadastro'].isin(['O'])]
+                          ~df_tratados['Produto'].isin(['BF CHEQUE']) &
+                          ~df_tratados['Regional'].isin(['MTZ'])]
 
 # Chama a função limpar_contrato() no Data Frame
 df_tratados['CONTRATO'] = df_tratados['Contrato'].apply(limpar_contrato)
@@ -116,7 +115,10 @@ df_tratados = df_tratados.rename(columns={
     'Regional': 'REGIONAL',
     'Unidade': 'UNIDADE',
     'Cód. Carteira': 'CÓD. CARTEIRA',
-    'Vlr Mora': 'VLR'
+    'CPF/CNPJ': 'CPF - CNPJ',
+    'Vlr Mora': 'VLR MORA',
+    'Produto': 'PRODUTO',
+    'Tipo Cadastro': 'TIPO CADASTRO'
 }).copy()
 
 # Aplicar a remoção de telefones que estão na Black
@@ -132,15 +134,81 @@ df_tratados = df_tratados.groupby('FONES', as_index=False).agg({
     'UNIDADE': 'first',
     'CÓD. CARTEIRA': 'first',
     'CONTRATO': 'first',
-    'VLR': 'sum',
+    'CPF - CNPJ': 'first',
+    'VLR MORA': 'first',
     'NOME': 'first',
+    'PRODUTO': 'first',
+    'TIPO CADASTRO': 'first'
 })
 
-# Colunas ordenadas
-df_tratados = df_tratados[['REGIONAL', 'UNIDADE', 'CÓD. CARTEIRA', 'CONTRATO', 'VLR', 'NOME', 'FONES']]
+# Segurança: normaliza o texto do tipo de cadastro
+df_tratados['TIPO CADASTRO'] = df_tratados['TIPO CADASTRO'].astype(str).str.strip().str.lower()
 
-# Adicionar a nova aba Envio MKT na planilha original
-df_original['Envio MKT'] = df_tratados
+# Separa clientes e avalistas
+clientes = df_tratados[df_tratados['TIPO CADASTRO'] == 'cliente'].copy()
+avalistas = df_tratados[df_tratados['TIPO CADASTRO'] == 'avalista'].copy()
+
+# Se houver múltiplos avalistas no mesmo contrato, prioriza quem tem telefone válido;
+# se empatar, mantém o primeiro na ordem por contrato
+avalistas['_tem_fone'] = (avalistas['FONES'].astype(str).str.len() >= 10).astype(int)
+avalistas = (
+    avalistas
+    .sort_values(['CONTRATO', '_tem_fone'], ascending=[True, False])
+    .drop_duplicates(subset=['CONTRATO'], keep='first')
+    .drop(columns=['_tem_fone'])
+)
+
+# Merge left: garante 1 linha por cliente com, no máximo, 1 avalista
+df_merged = clientes.merge(
+    avalistas.add_suffix('_AVALISTA'),
+    left_on='CONTRATO',
+    right_on='CONTRATO_AVALISTA',
+    how='left',
+    suffixes=('_CLIENTE', '')  # já sufixamos manualmente nos avalistas
+)
+
+# renomear campos do cliente
+df_merged = df_merged.rename(columns={
+    'REGIONAL': 'REGIONAL',
+    'UNIDADE': 'UNIDADE',
+    'CÓD. CARTEIRA': 'CÓD. CARTEIRA',
+    'PRODUTO': 'PRODUTO',
+    'CPF - CNPJ': 'CPF - CNPJ_CLIENTE',
+    'NOME': 'NOME_CLIENTE',
+    'FONES': 'FONE_CLIENTE',
+    'VLR MORA': 'VLR_MORA'          # usamos o VLR MORA do CLIENTE como referência única
+})
+
+# renomear campos do avalista (já estavam com _AVALISTA no merge)
+df_merged = df_merged.rename(columns={
+    'CPF - CNPJ_AVALISTA': 'CPF - CNPJ_AVALISTA',
+    'NOME_AVALISTA': 'NOME_AVALISTA',
+    'FONES_AVALISTA': 'FONE_AVALISTA',
+    # se quiser manter o valor do avalista também, poderia chamar de 'VLR_MORA_AVALISTA'
+})
+
+# selecionar e ordenar as colunas exatamente como você pediu
+df_final = df_merged[[
+    'REGIONAL',
+    'UNIDADE',
+    'CÓD. CARTEIRA',
+    'PRODUTO',
+    'CONTRATO',
+    'CPF - CNPJ_CLIENTE',
+    'NOME_CLIENTE',
+    'FONE_CLIENTE',
+    'CPF - CNPJ_AVALISTA',
+    'NOME_AVALISTA',
+    'FONE_AVALISTA',
+    'VLR_MORA'
+]].copy()
+
+# ordenar por contrato (numérico quando possível)
+df_final['_CONTRATO_NUM'] = pd.to_numeric(df_final['CONTRATO'], errors='coerce')
+df_final = df_final.sort_values(['_CONTRATO_NUM', 'CONTRATO']).drop(columns=['_CONTRATO_NUM'])
+
+# gravar na aba
+df_original['Envio MKT'] = df_final
 
 print("Processando...")
 

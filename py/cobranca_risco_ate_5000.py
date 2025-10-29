@@ -9,11 +9,11 @@ origem = os.getenv('ORIGEM')
 destino = os.getenv('DESTINO')
 
 # Força leitura de colunas como texto para evitar notação científica
-colunas_texto = ['CPF_CNPJ', 'DDD', 'Fone 1', 'Fone 2', 'Fone 3', 'Fone 4', 'Fone 5', 'TELEFONE', 'Contrato', 'CONTRATO']
+colunas_texto = ['DDD', 'Fone 01', 'Fone 02', 'Fone 03', 'TELEFONE', 'Contrato', 'CONTRATO']
 df_original = pd.read_excel(origem, sheet_name=None, dtype={col: str for col in colunas_texto})
 
 # Fazer uma cópia da aba Base para tratar
-df_tratados = df_original['Base'].copy()
+df_tratados = df_original['Export'].copy()
 
 # Fazer uma cópia da aba Black para remover os telefones
 df_black = df_original['Black'].copy()
@@ -64,9 +64,9 @@ def is_celular(numero):
     # Considera celular somente se tiver 11 dígitos e o 3º for 9
     return numero and len(numero) == 11 and numero[2] == '9'
 
-def selecionar_telefone(ddd, f1, f2, f3, f4, f5):
+def selecionar_telefone(ddd, f1, f2, f3):
     ddd = ''.join(filter(str.isdigit, str(ddd))) if pd.notna(ddd) else ''
-    fones = [f1, f2, f3, f4, f5]
+    fones = [f1, f2, f3]
 
     # Tenta retornar celular válido
     for f in fones:
@@ -91,18 +91,18 @@ def limpar_contrato(contrato):
     return f'{contrato[:-2]}'
 
 # Retirar os contratos de Convênio e óbito (Carteira Sede)
-df_tratados = df_tratados[~df_tratados['Produto'].isin(['BF CONVÊNIO']) &
-                          ~df_tratados['Cód. Carteira'].isin(['BF-SEDE'])]
+# df_tratados = df_tratados[~df_tratados['Produto'].isin(['BF CONVÊNIO']) &
+#                           ~df_tratados['Cód. Carteira'].isin(['BF-SEDE'])]
 
 # Chama a função limpar_contrato() no Data Frame
-df_tratados['CONTRATO'] = df_tratados['Contrato'].apply(limpar_contrato)
+# df_tratados['CONTRATO'] = df_tratados['Contrato'].apply(limpar_contrato)
 
 # Aplicar a remoção de contratos que estão na Judicial
-df_tratados = df_tratados[~df_tratados['CONTRATO'].isin(df_judicial['CONTRATO'])]
+df_tratados = df_tratados[~df_tratados['Contrato'].isin(df_judicial['CONTRATO'])]
 
 # Chama a função selecionar_telefone() no Data Frame
 df_tratados['FONES'] = df_tratados.apply(
-    lambda row: selecionar_telefone(row['DDD'], row['Fone 1'], row['Fone 2'], row['Fone 3'], row['Fone 4'], row['Fone 5']),
+    lambda row: selecionar_telefone(row['DDD'], row['Fone 01'], row['Fone 02'], row['Fone 03']),
     axis=1
 )
 
@@ -113,31 +113,30 @@ df_tratados = df_tratados[df_tratados['FONES'].str.strip() != '']
 df_tratados = df_tratados.rename(columns={
     'Regional': 'REGIONAL',
     'Unidade': 'UNIDADE',
-    'Cód. Carteira': 'CÓD. CARTEIRA',
-    'Tipo Cadastro': 'TIPO CADASTRO',
-    'Vlr Risco': 'VLR'
+    'Nome Agente': 'NOME AGENTE',
+    'Contrato': 'CONTRATO',
+    'Vlr Risco': 'VLR RISCO'
 }).copy()
 
 # Aplicar a remoção de telefones que estão na Black
 df_tratados = df_tratados[~df_tratados['FONES'].isin(df_black['TELEFONE'])]
 
 # Chama a função limpar_nome() no Data Frame
-df_tratados['NOME'] = df_tratados['Nome'].apply(limpar_nome)
+df_tratados['NOME'] = df_tratados['Nome Cliente'].apply(limpar_nome)
 
 # Agrupar por FONES (caso tenha cliente duplicado com o mesmo número de telefone)
 # e somar o valor emprestado
 df_tratados = df_tratados.groupby('FONES', as_index=False).agg({
     'REGIONAL': 'first',
     'UNIDADE': 'first',
-    'CÓD. CARTEIRA': 'first',
+    'NOME AGENTE': 'first',
     'CONTRATO': 'first',
-    'VLR': 'first',
     'NOME': 'first',
-    'TIPO CADASTRO': 'first',
+    'VLR RISCO': 'first'
 })
 
 # Colunas ordenadas
-df_tratados = df_tratados[['REGIONAL', 'UNIDADE', 'CÓD. CARTEIRA', 'CONTRATO', 'VLR', 'NOME', 'TIPO CADASTRO', 'FONES']]
+df_tratados = df_tratados[['REGIONAL', 'UNIDADE', 'NOME AGENTE', 'CONTRATO', 'NOME', 'VLR RISCO', 'FONES']]
 
 # Adicionar a nova aba Envio MKT na planilha original
 df_original['Envio MKT'] = df_tratados

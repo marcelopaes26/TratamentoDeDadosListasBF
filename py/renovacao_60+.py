@@ -9,7 +9,7 @@ origem = os.getenv('ORIGEM')
 destino = os.getenv('DESTINO')
 
 # Força leitura de colunas como texto para evitar notação científica
-colunas_texto = ['CPF_CNPJ', 'DDD', 'Fone 01', 'Fone 02', 'Fone 03', 'TELEFONE', 'Contrato', 'CONTRATO']
+colunas_texto = ['CPF - CNPJ', 'DDD', 'Fone 01', 'Fone 02', 'Fone 03', 'TELEFONE', 'Contrato', 'CONTRATO']
 df_original = pd.read_excel(origem, sheet_name=None, dtype={col: str for col in colunas_texto})
 
 # Fazer uma cópia da aba Base para tratar
@@ -17,9 +17,6 @@ df_tratados = df_original['Base'].copy()
 
 # Fazer uma cópia da aba Black para remover os telefones
 df_black = df_original['Black'].copy()
-
-# Fazer uma cópia da aba Judicial para remover os contratos
-df_judicial = df_original['Judicial'].copy()
 
 def limpar_ddd(ddd):
     if pd.isna(ddd):
@@ -87,15 +84,9 @@ def limpar_nome(nome):
 # Filtrar contratos com Quitação >= 60%
 df_tratados = df_tratados[df_tratados['% Quitacao Contrato'] >= 0.60]
 
-# Retirar os contratos de Modalidade Flex e Óbito (BF-SEDE)
-df_tratados = df_tratados[~df_tratados['Nome Agente'].str.match(r'^BF-SEDE\b') &
+# Retirar os contratos da Regional MTZ e de Modalidade Flex
+df_tratados = df_tratados[~df_tratados['Regional'].isin(['MTZ']) &
                           ~df_tratados['Tipo Contrato'].isin(['FLEX'])]
-
-# Retirar os contratos de Rede de Mulheres (BF-RES01)
-df_tratados = df_tratados[~df_tratados['Nome Agente'].str[:8].isin(['BF-RES01'])]
-
-# Aplicar a remoção de contratos que estão na Judicial
-df_tratados = df_tratados[~df_tratados['Contrato'].isin(df_judicial['CONTRATO'])]
 
 # Chama a função selecionar_telefone() no Data Frame
 df_tratados['FONES'] = df_tratados.apply(
@@ -131,6 +122,7 @@ df_tratados = df_tratados.groupby('FONES', as_index=False).agg({
     'NOME AGENTE': 'first',
     'TIPO CONTRATO': 'first',
     'CONTRATO': 'first',
+    'CPF - CNPJ': 'first',
     'NOME': 'first',
     'TIPO CLIENTE': 'first',
     'PRODUTO': 'first',
@@ -139,7 +131,7 @@ df_tratados = df_tratados.groupby('FONES', as_index=False).agg({
 })
 
 # Colunas ordenadas
-df_tratados = df_tratados[['REGIONAL', 'NOME AGENTE', 'TIPO CONTRATO', 'CONTRATO', 'NOME', 'TIPO CLIENTE', 'PRODUTO', 'VLR EMPRESTADO', 'CARTEIRA ATIVA', 'FONES']]
+df_tratados = df_tratados[['REGIONAL', 'NOME AGENTE', 'TIPO CONTRATO', 'CONTRATO', 'CPF - CNPJ', 'NOME', 'TIPO CLIENTE', 'PRODUTO', 'VLR EMPRESTADO', 'CARTEIRA ATIVA', 'FONES']]
 
 # Adicionar a nova aba Envio MKT na planilha original
 df_original['Envio MKT'] = df_tratados
