@@ -84,8 +84,11 @@ def limpar_nome(nome):
 # Filtrar contratos com Quitação >= 60%
 df_tratados = df_tratados[df_tratados['% Quitacao Contrato'] >= 0.60]
 
-# Retirar os contratos da Regional MTZ e de Modalidade Flex
-df_tratados = df_tratados[~df_tratados['Regional'].isin(['MTZ']) &
+# Lista de Regionais para excluir
+regionais = ['MTZ', 'IMB', 'FQN']
+
+# Retirar os contratos da lista de Regionais e de Modalidade Flex
+df_tratados = df_tratados[~df_tratados['Regional'].isin(regionais) &
                           ~df_tratados['Tipo Contrato'].isin(['FLEX'])]
 
 # Chama a função selecionar_telefone() no Data Frame

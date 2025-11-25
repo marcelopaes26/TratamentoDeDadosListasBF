@@ -93,7 +93,8 @@ def limpar_contrato(contrato):
 # Retirar os contratos de Convênio, Óbito (Carteira Sede) e Avalistas
 df_tratados = df_tratados[~df_tratados['Produto'].isin(['BF CONVÊNIO']) &
                           ~df_tratados['Produto'].isin(['BF CHEQUE']) &
-                          ~df_tratados['Regional'].isin(['MTZ'])]
+                          ~df_tratados['Regional'].isin(['MTZ']) &
+                          ~df_tratados['Tipo Cadastro'].isin(['Avalista'])]
 
 # Chama a função limpar_contrato() no Data Frame
 df_tratados['CONTRATO'] = df_tratados['Contrato'].apply(limpar_contrato)
@@ -118,7 +119,8 @@ df_tratados = df_tratados.rename(columns={
     'CPF/CNPJ': 'CPF - CNPJ',
     'Vlr Mora': 'VLR MORA',
     'Produto': 'PRODUTO',
-    'Tipo Cadastro': 'TIPO CADASTRO'
+    'Tipo Cadastro': 'TIPO CADASTRO',
+    'Atraso Dias': 'ATRASO DIAS'
 }).copy()
 
 # Aplicar a remoção de telefones que estão na Black
@@ -138,11 +140,12 @@ df_tratados = df_tratados.groupby('FONES', as_index=False).agg({
     'VLR MORA': 'first',
     'NOME': 'first',
     'PRODUTO': 'first',
-    'TIPO CADASTRO': 'first'
+    'TIPO CADASTRO': 'first',
+    'ATRASO DIAS': 'first'
 })
 
 # Colunas ordenadas
-df_tratados = df_tratados[['REGIONAL', 'UNIDADE', 'CÓD. CARTEIRA', 'PRODUTO', 'CONTRATO', 'TIPO CADASTRO','CPF - CNPJ', 'NOME', 'VLR MORA', 'FONES']]
+df_tratados = df_tratados[['REGIONAL', 'UNIDADE', 'CÓD. CARTEIRA', 'PRODUTO', 'CONTRATO', 'TIPO CADASTRO','CPF - CNPJ', 'NOME', 'VLR MORA', 'ATRASO DIAS', 'FONES']]
 
 # Adicionar a nova aba Envio MKT na planilha original
 df_original['Envio MKT'] = df_tratados
