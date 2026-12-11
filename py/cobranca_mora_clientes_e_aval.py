@@ -93,7 +93,9 @@ def limpar_contrato(contrato):
 # Retirar os contratos de Convênio, Óbito (Carteira Sede) e Avalistas
 df_tratados = df_tratados[~df_tratados['Produto'].isin(['BF CONVÊNIO']) &
                           ~df_tratados['Produto'].isin(['BF CHEQUE']) &
-                          ~df_tratados['Regional'].isin(['MTZ'])]
+                          ~df_tratados['Regional'].isin(['IMB']) &
+                          ~df_tratados['Regional'].isin(['FQN']) &
+                          ~df_tratados['Nome Agente'].isin(['BF-SEDE - TESTE TI'])]
 
 # Chama a função limpar_contrato() no Data Frame
 df_tratados['CONTRATO'] = df_tratados['Contrato'].apply(limpar_contrato)

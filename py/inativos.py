@@ -86,8 +86,8 @@ def limpar_nome(nome):
   return re.sub(r'^[\W\d_]+|[\W\d_]+$', '', str(nome))
 
 # Retirar os contratos de óbito (BF-SEDE) e rede de mulheres (BF-RES01)
-df_tratados = df_tratados[~df_tratados['Cód. Carteira'].isin(['BF-SEDE']) &
-                          ~df_tratados['Cód. Carteira'].isin(['BF-RES01'])]
+df_tratados = df_tratados[~df_tratados['Nome Produto'].isin(['BF CONVENIO']) &
+                         ~df_tratados['Nome Produto'].isin(['EX CONVENIO'])]
 
 # Aplicar a remoção de contratos que estão na Judicial
 # df_tratados = df_tratados[~df_tratados['Contrato'].isin(df_judicial['CONTRATO'])]
@@ -107,15 +107,18 @@ df_tratados = df_tratados.rename(columns={
     'Unidade': 'UNIDADE',
     'Cód. Carteira': 'CÓD. CARTEIRA',
     'Contrato': 'CONTRATO',
-    'Tipo Cadastro': 'TIPO CADASTRO',
-    'Vlr Emprestado': 'VLR'
+    'Cód. Cliente': 'CÓD. CLIENTE',
+    'Situação Créd Cliente': 'SITUAÇÃO CRÉD CLIENTE',
+    'Situação Contrato': 'SITUAÇÃO CONTRATO',
+    'Nome Produto': 'PRODUTO',
+    'Vlr Emprestado': 'VLR EMPRESTADO'
 }).copy()
 
 # Aplicar a remoção de telefones que estão na Black
 df_tratados = df_tratados[~df_tratados['FONES'].isin(df_black['TELEFONE'])]
 
 # Chama a função limpar_nome() no Data Frame
-df_tratados['NOME'] = df_tratados['Nome'].apply(limpar_nome)
+df_tratados['NOME CLIENTE'] = df_tratados['Nome'].apply(limpar_nome)
 
 # Agrupar por FONES (caso tenha cliente duplicado com o mesmo número de telefone)
 # e somar o valor emprestado e carteira ativa
@@ -124,13 +127,16 @@ df_tratados = df_tratados.groupby('FONES', as_index=False).agg({
     'UNIDADE': 'first',
     'CÓD. CARTEIRA': 'first',
     'CONTRATO': 'first',
-    'NOME': 'first',
-    'TIPO CADASTRO': 'first',
-    'VLR': 'first'
+    'CÓD. CLIENTE': 'first',
+    'SITUAÇÃO CRÉD CLIENTE': 'first',
+    'SITUAÇÃO CONTRATO': 'first',
+    'PRODUTO': 'first',
+    'NOME CLIENTE': 'first',
+    'VLR EMPRESTADO': 'sum'
 })
 
 # Colunas ordenadas
-df_tratados = df_tratados[['REGIONAL', 'UNIDADE', 'CÓD. CARTEIRA', 'CONTRATO', 'NOME', 'TIPO CADASTRO', 'VLR', 'FONES']]
+df_tratados = df_tratados[['REGIONAL', 'UNIDADE', 'CÓD. CARTEIRA', 'CONTRATO', 'CÓD. CLIENTE', 'NOME CLIENTE', 'SITUAÇÃO CRÉD CLIENTE', 'SITUAÇÃO CONTRATO', 'PRODUTO', 'VLR EMPRESTADO', 'FONES']]
 
 # Ordenar pelos 1000 primeiros registros com o maior valor para LGS e CTB 
 # (Isso funciona, pois as outras regionais estão com registros menor que 1000)

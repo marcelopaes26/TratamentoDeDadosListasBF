@@ -64,7 +64,7 @@ def is_celular(numero):
     # Considera celular somente se tiver 11 dígitos e o 3º for 9
     return numero and len(numero) == 11 and numero[2] == '9'
 
-def selecionar_telefone(ddd, f1, f2, f3, f4, f5):
+def selecionar_telefone(ddd, f1 , f2, f3, f4, f5):
     ddd = ''.join(filter(str.isdigit, str(ddd))) if pd.notna(ddd) else ''
     fones = [f1, f2, f3, f4, f5]
 
@@ -93,7 +93,9 @@ def limpar_contrato(contrato):
 # Retirar os contratos de Convênio, Óbito (Carteira Sede) e Avalistas
 df_tratados = df_tratados[~df_tratados['Produto'].isin(['BF CONVÊNIO']) &
                           ~df_tratados['Produto'].isin(['BF CHEQUE']) &
-                          ~df_tratados['Regional'].isin(['MTZ']) &
+                          ~df_tratados['Regional'].isin(['IMB']) &
+                          ~df_tratados['Regional'].isin(['FQN']) &
+                          ~df_tratados['Regional'].isin(['XXR']) &
                           ~df_tratados['Tipo Cadastro'].isin(['Avalista'])]
 
 # Chama a função limpar_contrato() no Data Frame
@@ -104,7 +106,7 @@ df_tratados = df_tratados[~df_tratados['CONTRATO'].isin(df_judicial['CONTRATO'])
 
 # Chama a função selecionar_telefone() no Data Frame
 df_tratados['FONES'] = df_tratados.apply(
-    lambda row: selecionar_telefone(row['DDD'], row['Fone 1'], row['Fone 2'], row['Fone 3'], row['Fone 4'], row['Fone 5']),
+    lambda row: selecionar_telefone(row['DDD'], row['Fone 1'], row['Fone 2'], row['Fone 3'] , row['Fone 4'], row['Fone 5']),
     axis=1
 )
 
@@ -114,13 +116,11 @@ df_tratados = df_tratados[df_tratados['FONES'].str.strip() != '']
 # Renomear as colunas Regional, Unidade, Cód. Carteira e Vlr Carteira Ativa
 df_tratados = df_tratados.rename(columns={
     'Regional': 'REGIONAL',
-    'Unidade': 'UNIDADE',
     'Cód. Carteira': 'CÓD. CARTEIRA',
-    'CPF/CNPJ': 'CPF - CNPJ',
     'Vlr Mora': 'VLR MORA',
     'Produto': 'PRODUTO',
-    'Tipo Cadastro': 'TIPO CADASTRO',
-    'Atraso Dias': 'ATRASO DIAS'
+    'Atraso Dias': 'ATRASO DIAS',
+    'Tipo Cadastro': 'TIPO CADASTRO'
 }).copy()
 
 # Aplicar a remoção de telefones que estão na Black
@@ -133,20 +133,34 @@ df_tratados['NOME'] = df_tratados['Nome'].apply(limpar_nome)
 # e somar o valor emprestado
 df_tratados = df_tratados.groupby('FONES', as_index=False).agg({
     'REGIONAL': 'first',
-    'UNIDADE': 'first',
     'CÓD. CARTEIRA': 'first',
     'CONTRATO': 'first',
-    'CPF - CNPJ': 'first',
-    'VLR MORA': 'first',
+    'VLR MORA': 'sum',
     'NOME': 'first',
     'PRODUTO': 'first',
-    'TIPO CADASTRO': 'first',
-    'ATRASO DIAS': 'first'
+    'ATRASO DIAS': 'first',
+    'TIPO CADASTRO': 'first'
 })
 
-# Colunas ordenadas
-df_tratados = df_tratados[['REGIONAL', 'UNIDADE', 'CÓD. CARTEIRA', 'PRODUTO', 'CONTRATO', 'TIPO CADASTRO','CPF - CNPJ', 'NOME', 'VLR MORA', 'ATRASO DIAS', 'FONES']]
+# Soma da mora por telefone
+# df_mora = (
+#     df_tratados
+#         .groupby('FONES', as_index=False)['VLR MORA']
+#         .sum()
+# )
 
+# # Mantém 1 linha por telefone (primeira ocorrência)
+# df_base = (
+#     df_tratados
+#         .drop_duplicates(subset='FONES', keep='first')
+#         .drop(columns='VLR MORA')
+# )
+
+# # Junta tudo
+# df_tratados = df_base.merge(df_mora, on='FONES', how='left')
+
+# Colunas ordenadas
+df_tratados = df_tratados[['REGIONAL', 'CÓD. CARTEIRA', 'PRODUTO', 'CONTRATO', 'NOME', 'TIPO CADASTRO', 'VLR MORA', 'ATRASO DIAS', 'FONES']]
 # Adicionar a nova aba Envio MKT na planilha original
 df_original['Envio MKT'] = df_tratados
 

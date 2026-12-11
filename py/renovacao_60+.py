@@ -82,10 +82,10 @@ def limpar_nome(nome):
   return re.sub(r'^[^a-zA-Z]+|[^a-zA-Z]+$', '', nome)
 
 # Filtrar contratos com Quitação >= 60%
-df_tratados = df_tratados[df_tratados['% Quitacao Contrato'] >= 0.60]
+# df_tratados = df_tratados[df_tratados['% Quitacao Contrato'] >= 0.60]
 
 # Lista de Regionais para excluir
-regionais = ['MTZ', 'IMB', 'FQN']
+regionais = ['MTZ', 'IMB', 'FQN', 'CTN', 'XXR', 'ITP', 'FLP']
 
 # Retirar os contratos da lista de Regionais e de Modalidade Flex
 df_tratados = df_tratados[~df_tratados['Regional'].isin(regionais) &
@@ -105,11 +105,14 @@ df_tratados = df_tratados.rename(columns={
     'Regional': 'REGIONAL',
     'Nome Agente': 'NOME AGENTE',
     'Tipo Contrato': 'TIPO CONTRATO',
+    'Plano': 'PLANO',
+    '% Quitacao Contrato': '% QUITACAO CONTRATO',
     'Contrato': 'CONTRATO',
     'Tipo Cliente': 'TIPO CLIENTE',
     'Produto': 'PRODUTO',
     'Vlr Emprestado': 'VLR EMPRESTADO',
-    'Carteira Ativa': 'CARTEIRA ATIVA'
+    'Carteira Ativa': 'CARTEIRA ATIVA',
+    'Dias em Atraso': 'DIAS ATRASO'
 }).copy()
 
 # Aplicar a remoção de telefones que estão na Black
@@ -125,16 +128,18 @@ df_tratados = df_tratados.groupby('FONES', as_index=False).agg({
     'NOME AGENTE': 'first',
     'TIPO CONTRATO': 'first',
     'CONTRATO': 'first',
-    'CPF - CNPJ': 'first',
     'NOME': 'first',
     'TIPO CLIENTE': 'first',
     'PRODUTO': 'first',
+    'PLANO': 'first',
+    '% QUITACAO CONTRATO': 'first',
     'VLR EMPRESTADO': 'sum',
-    'CARTEIRA ATIVA': 'sum'
+    'CARTEIRA ATIVA': 'sum',
+    'DIAS ATRASO': 'first'
 })
 
 # Colunas ordenadas
-df_tratados = df_tratados[['REGIONAL', 'NOME AGENTE', 'TIPO CONTRATO', 'CONTRATO', 'CPF - CNPJ', 'NOME', 'TIPO CLIENTE', 'PRODUTO', 'VLR EMPRESTADO', 'CARTEIRA ATIVA', 'FONES']]
+df_tratados = df_tratados[['REGIONAL', 'NOME AGENTE', 'TIPO CONTRATO', 'CONTRATO', 'NOME', 'TIPO CLIENTE', 'PRODUTO', 'PLANO', '% QUITACAO CONTRATO', 'VLR EMPRESTADO', 'CARTEIRA ATIVA', 'FONES', 'DIAS ATRASO']]
 
 # Adicionar a nova aba Envio MKT na planilha original
 df_original['Envio MKT'] = df_tratados

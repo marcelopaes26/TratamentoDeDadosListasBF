@@ -13,7 +13,7 @@ colunas_texto = ['DDD', 'Fone 01', 'Fone 02', 'Fone 03', 'TELEFONE', 'Contrato',
 df_original = pd.read_excel(origem, sheet_name=None, dtype={col: str for col in colunas_texto})
 
 # Fazer uma cópia da aba Base para tratar
-df_tratados = df_original['Export'].copy()
+df_tratados = df_original['Base'].copy()
 
 # Fazer uma cópia da aba Black para remover os telefones
 df_black = df_original['Black'].copy()
