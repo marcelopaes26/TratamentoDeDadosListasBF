@@ -77,12 +77,13 @@ def selecionar_telefone(ddd, f1, f2, f3, f4):
     # Se não tiver celular, retorna em branco
     return ''
 
-# Remove números, pontos e espaços antes do nome do cliente
+# Remove números, pontos e espaços antes/depois do nome do cliente
+# Usa [\W\d_] para não cortar letras acentuadas no fim do nome (ex.: JOSÉ)
 def limpar_nome(nome):
   if (pd.isna(nome)):
     return ''
   # Remove tudo o que não for letra no início e final da string
-  return re.sub(r'^[^a-zA-Z]+|[^a-zA-Z]+$', '', nome)
+  return re.sub(r'^[\W\d_]+|[\W\d_]+$', '', str(nome))
 
 # Retirar os contratos de óbito (BF-SEDE) e rede de mulheres (BF-RES01)
 df_tratados = df_tratados[~df_tratados['Cód. Carteira'].isin(['BF-SEDE']) &
