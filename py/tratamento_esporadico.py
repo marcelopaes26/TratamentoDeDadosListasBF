@@ -9,20 +9,14 @@ origem = os.getenv('ORIGEM')
 destino = os.getenv('DESTINO')
 
 # Força leitura de colunas como texto para evitar notação científica
-colunas_texto = ['CNPJ','DDD', 'Fone 1', 'Fone 2', 'Fone 3', 'Fone 4', 'Fone 5', 'TELEFONE', 'FONES', 'Contrato']
+colunas_texto = ['CPF - CNPJ', 'DDD', 'FONE 1', 'FONE 2', 'FONE 3', 'FONE 4', 'FONE 5', 'TELEFONE']
 df_original = pd.read_excel(origem, sheet_name=None, dtype={col: str for col in colunas_texto})
 
 # Fazer uma cópia da aba Base para tratar
 df_envio_marketing = df_original['Base'].copy()
-# df_black = df_original['Black'].copy()
-# df_judicial = df_original['Judicial'].copy()
-# df_cpf = df_original['CPF'].copy()
-# df_cnpj = df_original['CNPJ'].copy()
 
-def limpar_ddd(ddd):
-    if pd.isna(ddd):
-        return ''
-    return re.sub(r'/D','', ddd).zfill(2)
+# Fazer uma cópia da aba Black para remover os telefones
+df_black = df_original['Black'].copy()
 
 def limpar_fone(fone, ddd):
     if pd.isna(fone):
@@ -58,16 +52,18 @@ def limpar_fone(fone, ddd):
 
     return '' # ignora fixo com DDD
 
-def is_celular(numero):
-    # Considera celular somente se tiver 11 dígitos e o 3º for 9
-    return numero and len(numero) == 11 and numero[2] == '9'
+# DDDs válidos no Brasil (evita enviar números com DDD 00, 39 etc.)
+DDDS_VALIDOS = {
+    '11', '12', '13', '14', '15', '16', '17', '18', '19', '21', '22', '24', '27', '28',
+    '31', '32', '33', '34', '35', '37', '38', '41', '42', '43', '44', '45', '46', '47',
+    '48', '49', '51', '53', '54', '55', '61', '62', '63', '64', '65', '66', '67', '68',
+    '69', '71', '73', '74', '75', '77', '79', '81', '82', '83', '84', '85', '86', '87',
+    '88', '89', '91', '92', '93', '94', '95', '96', '97', '98', '99'
+}
 
-def selecionar_ddd(ddd1, ddd2):
-    for ddd in [ddd1, ddd2]:
-        ddd_str = ''.join(filter(str.isdigit, str(ddd))) if pd.notna(ddd) else ''
-        if ddd_str and ddd_str != '0' and ddd_str != '00':
-            return ddd_str.zfill(2)
-    return ''
+def is_celular(numero):
+    # Considera celular somente se tiver 11 dígitos, DDD válido e o 3º dígito for 9
+    return numero and len(numero) == 11 and numero[:2] in DDDS_VALIDOS and numero[2] == '9'
 
 def selecionar_telefone(ddd, f1, f2, f3, f4, f5):
     ddd = ''.join(filter(str.isdigit, str(ddd))) if pd.notna(ddd) else ''
@@ -82,102 +78,36 @@ def selecionar_telefone(ddd, f1, f2, f3, f4, f5):
     # Se não tiver celular, retorna em branco
     return ''
 
-# Remove números, pontos e espaços antes do nome do cliente
+# Remove números, pontos e espaços antes/depois do nome do cliente
+# Usa [\W\d_] para não cortar letras acentuadas no fim do nome (ex.: JOSÉ)
 def limpar_nome(nome):
   if (pd.isna(nome)):
     return ''
   # Remove tudo o que não for letra no início e final da string
-  return re.sub(r'^[^a-zA-Z]+|[^a-zA-Z]+$', '', nome)
-
-# Remove o dígito após o número do contato
-def limpar_contrato(contrato):
-    if (pd.isna(contrato)):
-        return ''
-    return f'{contrato[:-2]}'
+  nome = re.sub(r'^[\W\d_]+|[\W\d_]+$', '', str(nome))
+  # Remove espaços duplicados no meio do nome
+  return re.sub(r'\s+', ' ', nome)
 
 # Chama a função selecionar_telefone() no Data Frame
-# df_cpf['FONES'] = df_cpf.apply(
-#     lambda row: selecionar_telefone(row['ddd_cel1'], row['cel1'], row['cel2'], row['cel3'], row['cel4']),
-#     axis=1
-# )
-
-# df_envio_marketing = df_envio_marketing[~df_envio_marketing['Produto'].isin(['BF CHEQUE']) &
-#                                         ~df_envio_marketing['Produto'].isin(['BF CONVÊNIO']) &
-#                                         ~df_envio_marketing['Quem Cobra'].isin(['Agentes'])]
-
-# df_envio_marketing['DDD_SELECIONADO'] = df_envio_marketing.apply(
-#     lambda row: selecionar_ddd(row['DDD_02'], row['DDD_03']), axis=1
-# )
-
 df_envio_marketing['FONES'] = df_envio_marketing.apply(
-    lambda row: selecionar_telefone(row['DDD'], row['Fone 1'], row['Fone 2'], row['Fone 3'], row['Fone 4'], row['Fone 5']),
+    lambda row: selecionar_telefone(row['DDD'], row['FONE 1'], row['FONE 2'], row['FONE 3'], row['FONE 4'], row['FONE 5']),
     axis=1
 )
 
+# Remover vazios da coluna FONES
 df_envio_marketing = df_envio_marketing[df_envio_marketing['FONES'].str.strip() != '']
 
-# Renomear as colunas Regional, Unidade, Cód. Carteira e Vlr Carteira Ativa
-df_envio_marketing = df_envio_marketing.rename(columns={
-    'Regional': 'REGIONAL',
-    'Unidade': 'UNIDADE',
-    'Contrato': 'CONTRATO',
-    'Cód. Carteira': 'CÓD. CARTEIRA',
-    'Produto': 'PRODUTO',
-    'Vlr Carteira Ativa': 'VLR CARTEIRA ATIVA'
-}).copy()
-
-# df_cnpj = df_cnpj.rename(columns={
-#     'Regional': 'REGIONAL',
-#     'Unidade': 'UNIDADE',
-#     'Cód. Carteira': 'CÓD. CARTEIRA',
-#     'Produto': 'PRODUTO',
-#     'Contrato': 'CONTRATO',
-#     'Tipo Cadastro': 'TIPO CADASTRO',
-#     'Nome': 'NOME',
-#     'Vlr Risco': 'VLR RISCO'
-# }).copy()
-
 # Aplicar a remoção de telefones que estão na Black
-# df_envio_marketing = df_envio_marketing[~df_envio_marketing['FONES'].isin(df_black['TELEFONE'])]
+df_envio_marketing = df_envio_marketing[~df_envio_marketing['FONES'].isin(df_black['TELEFONE'])]
 
-# Selecionar uma amostra de 1000 registros
-#df_envio_marketing = df_envio_marketing.sample(n=1000, random_state=42)
+# Chama a função limpar_nome() no Data Frame (trata a própria coluna NOME)
+df_envio_marketing['NOME'] = df_envio_marketing['NOME'].apply(limpar_nome)
 
-# Chama a função limpar_nome() no Data Frame
-df_envio_marketing['NOME'] = df_envio_marketing['Nome'].apply(limpar_nome)
-
-# # Colunas ordenadas
-# df_cpf = df_cpf[['REGIONAL', 'UNIDADE', 'CÓD. CARTEIRA', 'PRODUTO', 'CONTRATO', 'TIPO CADASTRO', 'NOME', 'VLR RISCO', 'FONES']]
-# df_envio_marketing = df_envio_marketing[['REGIONAL', 'UNIDADE', 'CÓD. CARTEIRA', 'PRODUTO', 'CONTRATO', 'TIPO CADASTRO', 'NOME', 'VLR RISCO', 'FONES']]
-
-# Remover vazios da coluna FONES
-# df_envio_marketing = df_envio_marketing[df_envio_marketing['FONES'].str.strip() != '']
-
-# # # # Aplicar a remoção de telefones que estão na Black
-# df_envio_marketing = df_envio_marketing[~df_envio_marketing['FONES'].isin(df_black['TELEFONE'])]
-
-# # # # Chama a função limpar_nome() no Data Frame
-# df_envio_marketing['CONTRATO'] = df_envio_marketing['CONTRATO'].apply(limpar_contrato)
-
-# df_envio_marketing = df_envio_marketing[~df_envio_marketing['CONTRATO'].isin(df_judicial['CONTRATO'])]
-
-# Agrupar por FONES (caso tenha cliente duplicado com o mesmo número de telefone)
-# e somar o valor emprestado e carteira ativa
-df_envio_marketing = df_envio_marketing.groupby('FONES', as_index=False).agg({
-    'REGIONAL': 'first',
-    'UNIDADE': 'first',
-    'CÓD. CARTEIRA': 'first',
-    'CONTRATO': 'first',
-    'NOME': 'first',
-    'PRODUTO': 'first',
-    'VLR CARTEIRA ATIVA': 'sum'
-})
-
-df_envio_marketing = df_envio_marketing[['REGIONAL', 'UNIDADE', 'CÓD. CARTEIRA', 'CONTRATO', 'NOME', 'PRODUTO', 'VLR CARTEIRA ATIVA', 'FONES']]
+# Remover telefones duplicados, mantendo a primeira ocorrência
+# (mantém todas as colunas originais da Base, sem agrupar valores)
+df_envio_marketing = df_envio_marketing.drop_duplicates(subset='FONES', keep='first')
 
 # Adicionar a nova aba Envio MKT na planilha original
-# df_original['CPF tratados'] = df_cpf
-# df_original['CNPJ tratados'] = df_cnpj
 df_original['Envio MKT'] = df_envio_marketing
 
 print("Processando...")
@@ -187,6 +117,5 @@ with pd.ExcelWriter(destino, engine='openpyxl', mode='w') as writer:
     for aba, df in df_original.items():
        df.to_excel(writer, sheet_name=aba, index=False)
 
-# df_original.to_excel(destino, index=False)
-
+print(f'{len(df_envio_marketing)} registros na aba Envio MKT')
 print(f'Planilha salva em: {destino}')
